@@ -28,4 +28,4 @@ Demo credentials, no TLS, and request logs have no retention policy.
 
 ## Benchmarks
 Local run (all containers and k6 on one laptop), token bucket, 50 VUs, 30 s:
-693 req/s, P95 135.6 ms, 20,922 requests, 0 failures.
+664 req/s, P95 157.9 ms, 20,039 requests, 0 failures.
