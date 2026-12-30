@@ -1,0 +1,2 @@
+apiVersion: 1
+providers: [{name: default, options: {path: /var/dashboards}}]

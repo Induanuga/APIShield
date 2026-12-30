@@ -1,0 +1,35 @@
+x-gw: &gw
+  build: .
+  depends_on:
+    postgres: {condition: service_healthy}
+    redis: {condition: service_started}
+x-env: &env
+  REDIS_URL: redis://redis:6379
+  DATABASE_URL: postgres://shield:shield@postgres:5432/shield
+  USERS_URLS: http://users1:9001,http://users2:9001
+  ORDERS_URLS: http://orders:9001
+services:
+  redis: {image: redis:7-alpine}
+  postgres:
+    image: postgres:16-alpine
+    environment: {POSTGRES_USER: shield, POSTGRES_PASSWORD: shield, POSTGRES_DB: shield}
+    volumes: ["./db/init.sql:/docker-entrypoint-initdb.d/init.sql"]
+    healthcheck: {test: ["CMD","pg_isready","-h","localhost","-U","shield"], interval: 2s, retries: 30}
+  users1: {build: ., command: npm run service, environment: {NAME: users-1}, ports: ["9001:9001"]}
+  users2: {build: ., command: npm run service, environment: {NAME: users-2}, ports: ["9002:9001"]}
+  orders: {build: ., command: npm run service, environment: {NAME: orders}}
+  gateway1: {<<: *gw, environment: {<<: *env, GATEWAY_ID: g1}}
+  gateway2: {<<: *gw, environment: {<<: *env, GATEWAY_ID: g2}}
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["8080:80"]
+    volumes: ["./nginx.conf:/etc/nginx/conf.d/default.conf"]
+    depends_on: [gateway1, gateway2]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports: ["9090:9090"]
+    volumes: ["./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml"]
+  grafana:
+    image: grafana/grafana:11.3.1
+    ports: ["3000:3000"]
+    volumes: ["./monitoring/provisioning:/etc/grafana/provisioning", "./monitoring/dashboards:/var/dashboards"]

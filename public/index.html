@@ -1,0 +1,47 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>APIShield</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f8;--fg:#14232e;--line:#b9c8d3;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#101c26;--fg:#e4edf3;--line:#324757;--bad:#ff897d}}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif;max-width:60rem;margin:auto;padding:1.5rem}
+input,select,button{font:inherit;padding:.4rem;margin:0 .4rem .4rem 0}
+.t{overflow-x:auto}table{border-collapse:collapse;width:100%}
+td,th{text-align:left;padding:.5rem;border-bottom:1px solid var(--line)}.bad{color:var(--bad)}
+</style></head><body><div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script>
+const h=React.createElement,{useState,useEffect}=React;
+function App(){
+  const [key,setKey]=useState(''),[data,setData]=useState(null),[msg,setMsg]=useState('Enter the admin key.');
+  const [f,setF]=useState({name:'',algorithm:'token_bucket',limit:100,windowMs:60000});
+  useEffect(()=>{
+    if(!key)return;
+    const load=()=>fetch('/admin/stats',{headers:{'x-admin-key':key}})
+      .then(r=>{if(!r.ok)throw Error('Could not load stats. Check the admin key.');return r.json()})
+      .then(d=>{setData(d);setMsg(m=>m.startsWith('New key')?m:'')}).catch(e=>setMsg(e.message));
+    load();const t=setInterval(load,2000);return()=>clearInterval(t);
+  },[key]);
+  const create=async()=>{
+    const r=await fetch('/admin/clients',{method:'POST',headers:{'x-admin-key':key,'content-type':'application/json'},
+      body:JSON.stringify({...f,limit:+f.limit,windowMs:+f.windowMs})});
+    const d=await r.json();setMsg(r.ok?'New key (shown once): '+d.apiKey:d.error);
+  };
+  const field=(k,label)=>h('label',null,label+' ',h('input',{value:f[k],onChange:e=>setF({...f,[k]:e.target.value})}));
+  const cols=['name','algorithm','rate_limit','window_ms','total','limited','errors','p95'];
+  return h('main',null,h('h1',null,'APIShield'),
+    h('input',{type:'password',placeholder:'Admin key',onChange:e=>setKey(e.target.value)}),
+    h('p',{role:'status'},msg),
+    h('h2',null,'Add a client'),field('name','Name'),
+    h('select',{value:f.algorithm,onChange:e=>setF({...f,algorithm:e.target.value})},
+      h('option',null,'token_bucket'),h('option',null,'sliding_window')),
+    field('limit','Limit'),field('windowMs','Window (ms)'),h('button',{onClick:create},'Add client'),
+    h('h2',null,'Usage in the last hour'),
+    h('div',{className:'t'},h('table',null,
+      h('thead',null,h('tr',null,['Client','Algorithm','Limit','Window ms','Requests','Limited','Errors','P95 ms'].map(c=>h('th',{key:c},c)))),
+      h('tbody',null,data?.clients.map((c,i)=>h('tr',{key:i},cols.map(k=>h('td',{key:k},c[k]??'–'))))))),
+    h('h2',null,'Circuit breakers'+(data?' on gateway '+data.gateway:'')),
+    data?.breakers.map(b=>h('p',{key:b.url,className:b.state==='closed'?'':'bad'},b.url+': '+b.state)));
+}
+ReactDOM.createRoot(document.getElementById('root')).render(h(App));
+</script></body></html>
