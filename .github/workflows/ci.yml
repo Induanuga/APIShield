@@ -11,3 +11,5 @@ jobs:
       - run: docker compose up -d --build
       - run: timeout 90 sh -c 'until curl -sf localhost:8080/health; do sleep 2; done'
       - run: INTEGRATION=1 npm test
+      - if: failure()
+        run: docker compose logs --tail 60 gateway1 gateway2 nginx
