@@ -11,7 +11,7 @@ for (const algorithm of ['token_bucket', 'sliding_window']) {
     const { apiKey } = await made.json() as { apiKey: string };
     const codes = await Promise.all(Array.from({ length: 50 }, () =>
       fetch(`${base}/api/users`, { headers: { 'x-api-key': apiKey } }).then(r => r.status)));
-    console.log(codes.join()); assert.equal(codes.filter(c => c === 200).length, 20);
+    assert.equal(codes.filter(c => c === 200).length, 20);
     assert.equal(codes.filter(c => c === 429).length, 30);
   });
 }
